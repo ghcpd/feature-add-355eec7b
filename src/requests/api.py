@@ -111,9 +111,9 @@ def _apply_method_defaults(method, kwargs):
     """
     defaults = _METHOD_DEFAULTS.get(method)
     if defaults:
-        # Merge method defaults into kwargs — method-specific values take
-        # precedence to enforce correct HTTP semantics.
-        kwargs.update(defaults)
+        # Apply method defaults only for keys not already provided by the caller.
+        for key, value in defaults.items():
+            kwargs.setdefault(key, value)
 
 
 def request(method, url, **kwargs):
