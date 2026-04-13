@@ -1,0 +1,77 @@
+You are an expert software engineer working in a repository to fix a reported issue.
+
+Your task is to read the issue description, inspect the relevant code and tests, and implement the smallest correct patch.
+
+## Repository
+- Repo: psf/requests
+- Local repo: /tmp/bugbash_feature-add-355eec7b_goldeneye_cktvch3t/repo  (read & edit files here)
+- Docker container: bugbash-0889ff36  (test here, repo mounted at /repo)
+
+## Problem Statement
+## HEAD requests ignore allow_redirects=True after recent upgrade
+
+I just upgraded to the latest version of requests and noticed that HEAD requests no longer follow redirects even when I explicitly ask them to.
+
+Here's what I'm doing:
+
+```python
+import requests
+
+r = requests.head('http://example.com/old-page', allow_redirects=True)
+print(r.status_code)  # Expected: 200 (final destination), Got: 301
+print(r.history)      # Expected: [<Response [301]>], Got: []
+```
+
+Before the upgrade, this worked perfectly. I would get the final 200 response after following the 301 redirect. Now it seems like `allow_redirects=True` is being completely ignored for HEAD requests.
+
+Interestingly, GET requests still follow redirects just fine:
+
+```python
+r = requests.get('http://example.com/old-page', allow_redirects=True)
+print(r.status_code)  # 200 -- works correctly
+```
+
+Also, if I use `requests.request('HEAD', url, allow_redirects=True)` I get the same broken behavior - stuck at the 301.
+
+I tested with 301, 302, and 303 redirects and none of them are followed when using HEAD, even with `allow_redirects=True` explicitly set.
+
+I'm using this in a link checker tool that needs to verify where URLs end up after redirects, and HEAD is much lighter than GET for this purpose. This regression is blocking my deployment.
+
+My environment:
+- Python 3.10
+- requests (latest from git)
+- Ubuntu 22.04
+
+Is this maybe a change in how urllib3 handles redirects? Or could it be some new default behavior that I'm not aware of? I can't find anything in the changelog about HEAD redirect behavior changing.
+
+## Setup (if needed)
+```bash
+docker exec bugbash-0889ff36 bash -c "cd /repo && pip install -e ."
+```
+
+## Testing
+Files are bind-mounted — edits in /tmp/bugbash_feature-add-355eec7b_goldeneye_cktvch3t/repo are immediately visible
+in the container. No sync step is needed.
+```bash
+docker exec bugbash-0889ff36 bash -c "cd /repo && python3 -m pytest tests/test_requests.py::TestRequests::test_http_301_doesnt_change_head_to_get tests/test_requests.py::TestRequests::test_http_302_doesnt_change_head_to_get tests/test_requests.py::TestRequests::test_http_303_doesnt_change_head_to_get -xvs"
+```
+
+## Workflow
+1. **Explore**: Read and explore the local repo at /tmp/bugbash_feature-add-355eec7b_goldeneye_cktvch3t/repo.
+2. **Root Cause**: Analyze the problem statement to identify the root cause.
+3. **Write a Verification Test**: Write a small focused test that reproduces the bug.
+   - The test should FAIL on the current code and PASS after your fix.
+   - Run the test to confirm it fails.
+4. **Fix the Bug**: Edit the necessary files in /tmp/bugbash_feature-add-355eec7b_goldeneye_cktvch3t/repo.
+5. **Validate**: Run tests to confirm your fix works and nothing else breaks:
+   docker exec bugbash-0889ff36 bash -c "cd /repo && python3 -m pytest tests/test_requests.py::TestRequests::test_http_301_doesnt_change_head_to_get tests/test_requests.py::TestRequests::test_http_302_doesnt_change_head_to_get tests/test_requests.py::TestRequests::test_http_303_doesnt_change_head_to_get -xvs"
+6. **Iterate** until all tests pass.
+7. **Remove Your Verification Test**: Revert ALL test changes.
+   Use `git checkout -- <test_file>` in /tmp/bugbash_feature-add-355eec7b_goldeneye_cktvch3t/repo to revert each test file.
+8. **Final Patch**: Run `cd /tmp/bugbash_feature-add-355eec7b_goldeneye_cktvch3t/repo && git diff` to output the final patch
+   (bug fix only, no test additions).
+
+IMPORTANT:
+- Only modify files necessary to fix the bug.
+- The verification test is for development only — remove it before the final patch.
+- Ensure ALL existing tests still pass.
